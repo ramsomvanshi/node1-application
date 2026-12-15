@@ -1,0 +1,167 @@
+
+name: Node1 CI-CD with Argo CD GitOps
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: node1-gitops-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+
+  # ==========================================
+  # JOB 1: QUALITY CHECKS
+  # ==========================================
+  quality-checks:
+    name: 1 - Code Quality and Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Application Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run Unit Tests
+        run: npm test
+
+
+  # ==========================================
+  # JOB 2: BUILD AND PUSH DOCKER IMAGES
+  # ==========================================
+  build-and-push:
+    name: 2 - Build and Push Docker Images
+    runs-on: ubuntu-latest
+    needs: quality-checks
+
+    outputs:
+      version: ${{ steps.vars.outputs.version }}
+
+    steps:
+      - name: Checkout Application Repository
+        uses: actions/checkout@v4
+
+      - name: Get Application Version
+        id: vars
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: vishalkjadhav45
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Login to Amazon ECR Public
+        uses: aws-actions/amazon-ecr-login@v2
+        with:
+          registry-type: public
+
+      - name: Build and Push Images
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: production
+          push: true
+          tags: |
+            vishalkjadhav45/node1:${{ steps.vars.outputs.version }}
+            vishalkjadhav45/node1:${{ github.sha }}
+            vishalkjadhav45/node1:latest
+            public.ecr.aws/q4l6r6d3/node1:${{ steps.vars.outputs.version }}
+            public.ecr.aws/q4l6r6d3/node1:${{ github.sha }}
+            public.ecr.aws/q4l6r6d3/node1:latest
+
+
+  # ==========================================
+  # JOB 3: UPDATE KUBERNETES CONFIG REPOSITORY
+  # ==========================================
+  update-k8s-manifest:
+    name: 3 - Update GitOps Repository
+    runs-on: ubuntu-latest
+    needs: build-and-push
+
+    steps:
+      - name: Checkout Kubernetes Config Repository
+        uses: actions/checkout@v4
+        with:
+          repository: vishalkjadhav45-ai/node1-k8s-config
+          ref: main
+          token: ${{ secrets.K8S_REPO_TOKEN }}
+          path: config-repo
+
+      - name: Update Kubernetes Image Tag
+        working-directory: config-repo
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -e
+
+          MANIFEST="k8s/deployment.yaml"
+
+          if [ ! -f "$MANIFEST" ]; then
+            echo "ERROR: Kubernetes deployment manifest not found."
+            exit 1
+          fi
+
+          sed -i -E \
+            "s|(image:[[:space:]]*vishalkjadhav45/node1:)[^[:space:]]+|\1${IMAGE_TAG}|" \
+            "$MANIFEST"
+
+          echo "Updated image:"
+          grep 'image:' "$MANIFEST"
+
+          if ! grep -q "vishalkjadhav45/node1:${IMAGE_TAG}" "$MANIFEST"; then
+            echo "ERROR: Image tag update failed."
+            exit 1
+          fi
+
+      - name: Commit and Push Manifest Changes
+        working-directory: config-repo
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -e
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git diff --quiet; then
+            echo "No manifest changes to commit."
+            exit 0
+          fi
+
+          git add k8s/deployment.yaml
+
+          git commit -m "Update Node1 image to ${IMAGE_TAG}"
+
+          git push origin main
+
+          echo "GitOps repository updated successfully."

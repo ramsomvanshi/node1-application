@@ -1,0 +1,32 @@
+
+{
+  "name": "node1",
+  "version": "4.0.0",
+  "description": "This is First Node js Project On jenkins",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "lint": "eslint .",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aarushtechnologies/node1.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/aarushtechnologies/node1/issues"
+  },
+  "homepage": "https://github.com/aarushtechnologies/node1#readme",
+  "dependencies": {
+    "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
+    "supertest": "^7.3.2"
+  }
+}
