@@ -5,25 +5,28 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: node1-gitops-${{ github.ref }}
   cancel-in-progress: false
 
-permissions:
-  contents: read
+env:
+  IMAGE_NAME: ramsomvanshi/node1
+  HELM_REPO: ramsomvanshi/node-one-helm-conf
+  HELM_BRANCH: main
+  HELM_CHART_PATH: node1
 
 jobs:
-
-  # ==========================================
-  # JOB 1: QUALITY CHECKS
-  # ==========================================
   quality-checks:
-    name: 1 - Code Quality and Tests
+    name: Quality Checks
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Application Repository
+      - name: Checkout Application
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -35,33 +38,28 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Run ESLint
+      - name: Run Lint
         run: npm run lint
 
-      - name: Run Unit Tests
+      - name: Run Tests
         run: npm test
 
-
-  # ==========================================
-  # JOB 2: BUILD AND PUSH TO DOCKER HUB
-  # ==========================================
   build-and-push:
-    name: 2 - Build and Push Docker Image
+    name: Build and Push Docker Image
     runs-on: ubuntu-latest
     needs: quality-checks
 
     outputs:
-      version: ${{ steps.vars.outputs.version }}
+      image_tag: ${{ steps.vars.outputs.image_tag }}
 
     steps:
-      - name: Checkout Application Repository
+      - name: Checkout Application
         uses: actions/checkout@v4
 
-      - name: Get Application Version
+      - name: Generate Image Tag
         id: vars
         run: |
-          VERSION=$(node -p "require('./package.json').version")
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "image_tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -72,85 +70,74 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and Push Docker Image
+      - name: Build and Push Image
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ./Dockerfile
-          target: production
           push: true
+          target: production
           tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/node1:${{ steps.vars.outputs.version }}
-            ${{ secrets.DOCKERHUB_USERNAME }}/node1:${{ github.sha }}
-            ${{ secrets.DOCKERHUB_USERNAME }}/node1:latest
+            ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.image_tag }}
+            ${{ env.IMAGE_NAME }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
-
-  # ==========================================
-  # JOB 3: UPDATE HELM CONFIGURATION REPOSITORY
-  # ==========================================
   update-helm:
-    name: 3 - Update Helm GitOps Repository
+    name: Update Helm GitOps Repository
     runs-on: ubuntu-latest
     needs: build-and-push
 
     steps:
-      - name: Checkout Helm Configuration Repository
+      - name: Checkout Helm Repository
         uses: actions/checkout@v4
         with:
-          repository: ramsomvanshi/node-one-helm-conf
-          ref: main
+          repository: ${{ env.HELM_REPO }}
+          ref: ${{ env.HELM_BRANCH }}
           token: ${{ secrets.HELM_REPO_TOKEN }}
           path: helm-repo
 
-      - name: Update Helm Image Repository and Tag
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+
+      - name: Install yq
+        uses: mikefarah/yq@v4.45.1
+
+      - name: Validate Helm Chart
+        working-directory: helm-repo
+        run: |
+          helm dependency build "$HELM_CHART_PATH"
+          helm lint "$HELM_CHART_PATH"
+          helm template node1 "$HELM_CHART_PATH" \
+            --namespace node1
+
+      - name: Update Docker Image in values.yaml
         working-directory: helm-repo
         env:
-          IMAGE_REPOSITORY: ${{ secrets.DOCKERHUB_USERNAME }}/node1
-          IMAGE_TAG: ${{ github.sha }}
+          NEW_TAG: ${{ needs.build-and-push.outputs.image_tag }}
         run: |
-          set -e
+          VALUES_FILE="$HELM_CHART_PATH/values.yaml"
 
-          VALUES_FILE="node1/values.yaml"
+          yq -i '.image.repository = strenv(IMAGE_NAME)' "$VALUES_FILE"
+          yq -i '.image.tag = strenv(NEW_TAG)' "$VALUES_FILE"
+          yq -i '.image.pullPolicy = "IfNotPresent"' "$VALUES_FILE"
 
-          if [ ! -f "$VALUES_FILE" ]; then
-            echo "ERROR: Helm values.yaml not found."
-            exit 1
-          fi
-
-          # Update Docker Hub image repository
-          sed -i -E "s|^([[:space:]]*repository:).*|\1 \"$IMAGE_REPOSITORY\"|" "$VALUES_FILE"
-
-          # Update Docker image tag
-          sed -i -E "s|^([[:space:]]*tag:).*|\1 \"$IMAGE_TAG\"|" "$VALUES_FILE"
-
-          echo "Updated Helm image configuration:"
-          grep -A 4 "^image:" "$VALUES_FILE"
-
-          # Verify updates
-          grep -qE "^[[:space:]]*repository: \"$IMAGE_REPOSITORY\"$" "$VALUES_FILE"
-          grep -qE "^[[:space:]]*tag: \"$IMAGE_TAG\"$" "$VALUES_FILE"
-
-          echo "Helm image configuration verified successfully."
+          echo "Updated Helm image:"
+          yq '.image' "$VALUES_FILE"
 
       - name: Commit and Push Helm Changes
         working-directory: helm-repo
-        env:
-          IMAGE_TAG: ${{ github.sha }}
         run: |
-          set -e
-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add node1/values.yaml
+          git add "$HELM_CHART_PATH/values.yaml"
 
           if git diff --cached --quiet; then
             echo "No Helm changes to commit."
             exit 0
           fi
 
-          git commit -m "Update Node1 image to ${IMAGE_TAG}"
-
-          git push origin main
-
-          echo "Helm GitOps repository updated successfully."
+          git commit -m "Deploy Node1 image ${{ needs.build-and-push.outputs.image_tag }}"
+          git push origin "$HELM_BRANCH"
