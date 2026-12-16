@@ -43,10 +43,10 @@ jobs:
 
 
   # ==========================================
-  # JOB 2: BUILD AND PUSH DOCKER IMAGES
+  # JOB 2: BUILD AND PUSH TO DOCKER HUB
   # ==========================================
   build-and-push:
-    name: 2 - Build and Push Docker Images
+    name: 2 - Build and Push Docker Image
     runs-on: ubuntu-latest
     needs: quality-checks
 
@@ -69,22 +69,10 @@ jobs:
       - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
-          username: vishalkjadhav45
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
-
-      - name: Login to Amazon ECR Public
-        uses: aws-actions/amazon-ecr-login@v2
-        with:
-          registry-type: public
-
-      - name: Build and Push Images
+      - name: Build and Push Docker Image
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -92,12 +80,9 @@ jobs:
           target: production
           push: true
           tags: |
-            vishalkjadhav45/node1:${{ steps.vars.outputs.version }}
-            vishalkjadhav45/node1:${{ github.sha }}
-            vishalkjadhav45/node1:latest
-            public.ecr.aws/q4l6r6d3/node1:${{ steps.vars.outputs.version }}
-            public.ecr.aws/q4l6r6d3/node1:${{ github.sha }}
-            public.ecr.aws/q4l6r6d3/node1:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/node1:${{ steps.vars.outputs.version }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/node1:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/node1:latest
 
 
   # ==========================================
@@ -112,14 +97,15 @@ jobs:
       - name: Checkout Helm Configuration Repository
         uses: actions/checkout@v4
         with:
-          repository: vishalkjadhav45-ai/node1-helm-config
+          repository: ramsomvanshi/node-one-helm-conf
           ref: main
           token: ${{ secrets.HELM_REPO_TOKEN }}
           path: helm-repo
 
-      - name: Update Helm Image Tag
+      - name: Update Helm Image Repository and Tag
         working-directory: helm-repo
         env:
+          IMAGE_REPOSITORY: ${{ secrets.DOCKERHUB_USERNAME }}/node1
           IMAGE_TAG: ${{ github.sha }}
         run: |
           set -e
@@ -131,15 +117,20 @@ jobs:
             exit 1
           fi
 
-          sed -i "s|^  tag:.*|  tag: \"$IMAGE_TAG\"|" "$VALUES_FILE"
+          # Update Docker Hub image repository
+          sed -i -E "s|^([[:space:]]*repository:).*|\1 \"$IMAGE_REPOSITORY\"|" "$VALUES_FILE"
+
+          # Update Docker image tag
+          sed -i -E "s|^([[:space:]]*tag:).*|\1 \"$IMAGE_TAG\"|" "$VALUES_FILE"
 
           echo "Updated Helm image configuration:"
-          grep -A 3 "^image:" "$VALUES_FILE"
+          grep -A 4 "^image:" "$VALUES_FILE"
 
-          if ! grep -q "^  tag: \"$IMAGE_TAG\"$" "$VALUES_FILE"; then
-            echo "ERROR: Helm image tag update failed."
-            exit 1
-          fi
+          # Verify updates
+          grep -qE "^[[:space:]]*repository: \"$IMAGE_REPOSITORY\"$" "$VALUES_FILE"
+          grep -qE "^[[:space:]]*tag: \"$IMAGE_TAG\"$" "$VALUES_FILE"
+
+          echo "Helm image configuration verified successfully."
 
       - name: Commit and Push Helm Changes
         working-directory: helm-repo
