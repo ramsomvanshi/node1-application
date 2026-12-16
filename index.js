@@ -7,243 +7,498 @@ const dashboard = `
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Node1 | GitOps Deployment Dashboard</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    body {
-      font-family: Arial, sans-serif;
-      background: #0b1120;
-      color: #e5e7eb;
-      min-height: 100vh;
-      padding: 35px 18px;
-    }
+<title>Node1 | DevOps GitOps Dashboard</title>
 
-    .container { max-width: 1050px; margin: auto; }
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
 
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 15px;
-      flex-wrap: wrap;
-      margin-bottom: 30px;
-    }
+:root {
+  --bg: #080d19;
+  --panel: #111a2b;
+  --border: #25334a;
+  --text: #e5edf9;
+  --muted: #91a1b8;
+  --blue: #38bdf8;
+  --green: #4ade80;
+  --purple: #a78bfa;
+}
 
-    .brand { font-size: 22px; font-weight: 700; }
-    .brand span { color: #38bdf8; }
+body {
+  font-family: Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 30px 18px;
+}
 
-    .status {
-      color: #4ade80;
-      background: #123323;
-      border: 1px solid #166534;
-      padding: 9px 14px;
-      border-radius: 20px;
-      font-size: 13px;
-    }
+.container {
+  max-width: 1150px;
+  margin: auto;
+}
 
-    .hero {
-      background: linear-gradient(135deg, #172554, #111827);
-      border: 1px solid #263b65;
-      border-radius: 16px;
-      padding: 32px;
-      margin-bottom: 22px;
-    }
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 28px;
+  animation: fadeDown .7s ease;
+}
 
-    .eyebrow {
-      color: #38bdf8;
-      font-size: 12px;
-      font-weight: bold;
-      letter-spacing: 2px;
-      margin-bottom: 13px;
-    }
+.logo {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
 
-    h1 { font-size: clamp(28px, 5vw, 42px); margin-bottom: 12px; }
-    .hero p { color: #b6c2d1; line-height: 1.7; }
+.logo span {
+  color: var(--blue);
+}
 
-    .success {
-      display: inline-block;
-      margin-top: 22px;
-      color: #4ade80;
-      font-weight: bold;
-      font-size: 14px;
-    }
+.live {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--green);
+  background: #10291f;
+  border: 1px solid #236342;
+  border-radius: 30px;
+  padding: 10px 15px;
+  font-size: 12px;
+}
 
-    .section-title {
-      font-size: 19px;
-      margin: 30px 0 16px;
-    }
+.dot {
+  width: 9px;
+  height: 9px;
+  background: var(--green);
+  border-radius: 50%;
+  animation: pulse 1.5s infinite;
+}
 
-    .pipeline {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 13px;
-    }
+.hero {
+  padding: 35px;
+  border-radius: 18px;
+  border: 1px solid #25466b;
+  background: linear-gradient(120deg, #142b4c, #111827 75%);
+  margin-bottom: 25px;
+  position: relative;
+  overflow: hidden;
+  animation: fadeUp .8s ease;
+}
 
-    .step, .card {
-      background: #111827;
-      border: 1px solid #273449;
-      border-radius: 12px;
-      padding: 19px;
-    }
+.hero:after {
+  content: "🚀";
+  position: absolute;
+  right: 45px;
+  top: 35px;
+  font-size: 75px;
+  opacity: .18;
+  animation: float 3s ease-in-out infinite;
+}
 
-    .step-number {
-      color: #38bdf8;
-      font-size: 12px;
-      font-weight: bold;
-      margin-bottom: 12px;
-    }
+.eyebrow {
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 3px;
+  margin-bottom: 14px;
+}
 
-    .step h3 { font-size: 15px; margin-bottom: 8px; }
-    .step p, .card p { color: #94a3b8; font-size: 13px; line-height: 1.6; }
+h1 {
+  font-size: clamp(29px, 5vw, 43px);
+  margin-bottom: 13px;
+}
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 13px;
-    }
+.hero p {
+  max-width: 700px;
+  color: #b6c7dc;
+  line-height: 1.8;
+  font-size: 14px;
+}
 
-    .card h3 { font-size: 14px; margin-bottom: 12px; color: #cbd5e1; }
+.hero-status {
+  margin-top: 23px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: bold;
+}
 
-    .metric {
-      color: #4ade80;
-      font-size: 27px;
-      font-weight: bold;
-      margin-bottom: 7px;
-    }
+.section-heading {
+  margin: 30px 0 17px;
+  font-size: 17px;
+  letter-spacing: .5px;
+}
 
-    .info {
-      margin-top: 22px;
-      background: #111827;
-      border: 1px solid #273449;
-      border-radius: 12px;
-      padding: 20px;
-    }
+.section-heading span {
+  color: var(--blue);
+}
 
-    .info p { color: #94a3b8; font-size: 13px; line-height: 1.9; }
-    .info strong { color: #e5e7eb; }
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+}
 
-    .footer {
-      text-align: center;
-      color: #64748b;
-      font-size: 12px;
-      margin-top: 35px;
-    }
+.step, .metric-card, .tech-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 21px;
+  transition: .3s ease;
+  animation: fadeUp .8s ease both;
+}
 
-    @media (max-width: 600px) {
-      body { padding: 22px 13px; }
-      .hero { padding: 23px; }
-    }
-  </style>
+.step:hover, .metric-card:hover, .tech-card:hover {
+  transform: translateY(-5px);
+  border-color: var(--blue);
+  box-shadow: 0 10px 30px #0005;
+}
+
+.step-icon {
+  font-size: 27px;
+  margin-bottom: 14px;
+}
+
+.step-number {
+  color: var(--blue);
+  font-size: 10px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  margin-bottom: 9px;
+}
+
+.step h3 {
+  font-size: 15px;
+  margin-bottom: 9px;
+}
+
+.step p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.step-status {
+  display: inline-block;
+  margin-top: 15px;
+  font-size: 10px;
+  color: var(--green);
+  background: #123323;
+  padding: 6px 9px;
+  border-radius: 20px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+.metric-card h3 {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 1px;
+  margin-bottom: 15px;
+}
+
+.metric {
+  font-size: 29px;
+  font-weight: bold;
+  color: var(--blue);
+  margin-bottom: 7px;
+}
+
+.metric-card p {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.tech-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.tech-card {
+  text-align: center;
+  padding: 19px 10px;
+}
+
+.tech-icon {
+  font-size: 27px;
+  margin-bottom: 9px;
+}
+
+.tech-card h3 {
+  font-size: 12px;
+}
+
+.tech-card p {
+  color: var(--muted);
+  font-size: 10px;
+  margin-top: 6px;
+}
+
+.info {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 22px;
+  margin-top: 24px;
+}
+
+.info h3 {
+  margin-bottom: 14px;
+  font-size: 15px;
+}
+
+.info p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 2;
+}
+
+.info strong {
+  color: var(--text);
+}
+
+.footer {
+  text-align: center;
+  margin-top: 35px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 2;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 #4ade8055; }
+  50% { opacity: .5; box-shadow: 0 0 0 7px #4ade8000; }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12px); }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeDown {
+  from { opacity: 0; transform: translateY(-15px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media(max-width: 850px) {
+  .pipeline { grid-template-columns: repeat(2, 1fr); }
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+  .tech-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media(max-width: 520px) {
+  body { padding: 20px 12px; }
+  .hero { padding: 24px; }
+  .hero:after { right: 15px; top: 15px; font-size: 45px; }
+  .pipeline { grid-template-columns: 1fr; }
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
 </head>
 
 <body>
-  <main class="container">
+<main class="container">
 
-    <header class="header">
-      <div class="brand">NODE<span>1</span> / GITOPS</div>
-      <div class="status">● APPLICATION RUNNING</div>
-    </header>
+<header>
+  <div class="logo">NODE<span>1</span> / GITOPS</div>
+  <div class="live">
+    <span class="dot"></span>
+    DEPLOYMENT DASHBOARD
+  </div>
+</header>
 
-    <section class="hero">
-      <div class="eyebrow">DEVOPS CI/CD PROJECT</div>
-      <h1>Deployment Successful</h1>
-      <p>
-        Node1 is running on a Kubernetes cluster managed by kOps.
-        Application delivery is automated using GitHub Actions,
-        Docker, Helm and Argo CD GitOps.
-      </p>
-      <div class="success">✓ Application health status: Healthy</div>
-    </section>
+<section class="hero">
+  <div class="eyebrow">DEVOPS ENGINEERING PROJECT</div>
 
-    <h2 class="section-title">CI/CD PIPELINE</h2>
+  <h1>Automate. Deploy. Scale.</h1>
 
-    <section class="pipeline">
-      <article class="step">
-        <div class="step-number">STEP 01</div>
-        <h3>GitHub Repository</h3>
-        <p>Developer pushes application code to the main branch.</p>
-      </article>
+  <p>
+    Node1 demonstrates an automated CI/CD and GitOps workflow.
+    GitHub Actions builds the application, Docker Hub stores the image,
+    Helm manages deployment configuration, and Argo CD synchronizes
+    workloads on a kOps-managed Kubernetes cluster.
+  </p>
 
-      <article class="step">
-        <div class="step-number">STEP 02</div>
-        <h3>GitHub Actions</h3>
-        <p>Installs dependencies, runs ESLint and executes unit tests.</p>
-      </article>
+  <div class="hero-status">
+    ⚡ CI/CD + HELM + ARGO CD + KOPS
+  </div>
+</section>
 
-      <article class="step">
-        <div class="step-number">STEP 03</div>
-        <h3>Docker Build & Push</h3>
-        <p>Builds the production image and pushes it to Docker Hub and Amazon ECR.</p>
-      </article>
+<h2 class="section-heading">⚙️ CI/CD <span>PIPELINE</span></h2>
 
-      <article class="step">
-        <div class="step-number">STEP 04</div>
-        <h3>Helm GitOps Repository</h3>
-        <p>GitHub Actions updates the image tag in node1/values.yaml.</p>
-      </article>
+<section class="pipeline">
 
-      <article class="step">
-        <div class="step-number">STEP 05</div>
-        <h3>Argo CD</h3>
-        <p>Monitors the Helm repository and automatically synchronizes changes.</p>
-      </article>
+  <article class="step">
+    <div class="step-icon">📂</div>
+    <div class="step-number">STEP 01</div>
+    <h3>GitHub Repository</h3>
+    <p>Push Node.js application code to the main branch.</p>
+    <span class="step-status">● SOURCE CODE</span>
+  </article>
 
-      <article class="step">
-        <div class="step-number">STEP 06</div>
-        <h3>kOps Kubernetes</h3>
-        <p>Kubernetes pulls the updated image and performs a rolling deployment.</p>
-      </article>
-    </section>
+  <article class="step">
+    <div class="step-icon">🔍</div>
+    <div class="step-number">STEP 02</div>
+    <h3>GitHub Actions</h3>
+    <p>Install dependencies, run ESLint and execute unit tests.</p>
+    <span class="step-status">● QUALITY CHECKS</span>
+  </article>
 
-    <h2 class="section-title">DEPLOYMENT OVERVIEW</h2>
+  <article class="step">
+    <div class="step-icon">🐳</div>
+    <div class="step-number">STEP 03</div>
+    <h3>Docker Hub</h3>
+    <p>Build the production Docker image and push versioned tags.</p>
+    <span class="step-status">● IMAGE REGISTRY</span>
+  </article>
 
-    <section class="grid">
-      <article class="card">
-        <h3>KUBERNETES REPLICAS</h3>
-        <div class="metric">2 / 2</div>
-        <p>Desired application replicas</p>
-      </article>
+  <article class="step">
+    <div class="step-icon">⎈</div>
+    <div class="step-number">STEP 04</div>
+    <h3>Helm Repository</h3>
+    <p>Automatically update the Docker image tag in values.yaml.</p>
+    <span class="step-status">● GITOPS CONFIG</span>
+  </article>
 
-      <article class="card">
-        <h3>CONTAINER PORT</h3>
-        <div class="metric">3000</div>
-        <p>Node.js application port</p>
-      </article>
+  <article class="step">
+    <div class="step-icon">🔄</div>
+    <div class="step-number">STEP 05</div>
+    <h3>Argo CD</h3>
+    <p>Monitor Git changes and synchronize the Helm application.</p>
+    <span class="step-status">● CONTINUOUS SYNC</span>
+  </article>
 
-      <article class="card">
-        <h3>SERVICE NODEPORT</h3>
-        <div class="metric">30080</div>
-        <p>Kubernetes application access port</p>
-      </article>
+  <article class="step">
+    <div class="step-icon">☸️</div>
+    <div class="step-number">STEP 06</div>
+    <h3>kOps Kubernetes</h3>
+    <p>Run application replicas and perform rolling deployments.</p>
+    <span class="step-status">● CONTAINER ORCHESTRATION</span>
+  </article>
 
-      <article class="card">
-        <h3>DEPLOYMENT STATUS</h3>
-        <div class="metric">ACTIVE</div>
-        <p>Application served by Kubernetes</p>
-      </article>
-    </section>
+</section>
 
-    <section class="info">
-      <h3 style="margin-bottom: 12px;">PROJECT TECHNOLOGIES</h3>
-      <p>
-        <strong>Application:</strong> Node.js + Express<br>
-        <strong>CI/CD:</strong> GitHub Actions<br>
-        <strong>Containerization:</strong> Docker<br>
-        <strong>Image Registries:</strong> Docker Hub + Amazon ECR Public<br>
-        <strong>Deployment Configuration:</strong> Helm<br>
-        <strong>GitOps Controller:</strong> Argo CD<br>
-        <strong>Infrastructure:</strong> AWS + kOps + Kubernetes
-      </p>
-    </section>
+<h2 class="section-heading">📊 DEPLOYMENT <span>CONFIGURATION</span></h2>
 
-    <footer class="footer">
-      NODE1 GITOPS PROJECT · AUTOMATED CI/CD · KUBERNETES
-    </footer>
+<section class="metrics">
 
-  </main>
+  <article class="metric-card">
+    <h3>APPLICATION REPLICAS</h3>
+    <div class="metric">02</div>
+    <p>Desired Kubernetes pods</p>
+  </article>
+
+  <article class="metric-card">
+    <h3>CONTAINER PORT</h3>
+    <div class="metric">3000</div>
+    <p>Node.js Express application</p>
+  </article>
+
+  <article class="metric-card">
+    <h3>SERVICE NODEPORT</h3>
+    <div class="metric">30080</div>
+    <p>Kubernetes service configuration</p>
+  </article>
+
+  <article class="metric-card">
+    <h3>IMAGE REGISTRY</h3>
+    <div class="metric" style="font-size:21px">HUB</div>
+    <p>Docker Hub repository</p>
+  </article>
+
+</section>
+
+<h2 class="section-heading">🛠️ TECHNOLOGY <span>STACK</span></h2>
+
+<section class="tech-grid">
+
+  <article class="tech-card">
+    <div class="tech-icon">🟢</div>
+    <h3>Node.js</h3>
+    <p>Application</p>
+  </article>
+
+  <article class="tech-card">
+    <div class="tech-icon">🐙</div>
+    <h3>GitHub Actions</h3>
+    <p>CI/CD automation</p>
+  </article>
+
+  <article class="tech-card">
+    <div class="tech-icon">🐳</div>
+    <h3>Docker</h3>
+    <p>Containerization</p>
+  </article>
+
+  <article class="tech-card">
+    <div class="tech-icon">📦</div>
+    <h3>Docker Hub</h3>
+    <p>Image registry</p>
+  </article>
+
+  <article class="tech-card">
+    <div class="tech-icon">⎈</div>
+    <h3>Helm</h3>
+    <p>Package management</p>
+  </article>
+
+  <article class="tech-card">
+    <div class="tech-icon">🔄</div>
+    <h3>Argo CD</h3>
+    <p>GitOps delivery</p>
+  </article>
+
+  <article class="tech-card">
+    <div class="tech-icon">☸️</div>
+    <h3>Kubernetes</h3>
+    <p>Orchestration</p>
+  </article>
+
+  <article class="tech-card">
+    <div class="tech-icon">☁️</div>
+    <h3>AWS + kOps</h3>
+    <p>Infrastructure</p>
+  </article>
+
+</section>
+
+<section class="info">
+  <h3>🚀 PROJECT INFORMATION</h3>
+  <p>
+    <strong>Project:</strong> Node1 GitOps CI/CD<br>
+    <strong>Application:</strong> Node.js + Express<br>
+    <strong>Source Repository:</strong> GitHub<br>
+    <strong>Container Registry:</strong> Docker Hub<br>
+    <strong>Deployment Package:</strong> Helm Chart<br>
+    <strong>GitOps Controller:</strong> Argo CD<br>
+    <strong>Infrastructure:</strong> AWS + kOps Kubernetes
+  </p>
+</section>
+
+<footer class="footer">
+  NODE1 GITOPS PROJECT<br>
+  BUILT WITH ☕ AND DEVOPS AUTOMATION
+</footer>
+
+</main>
 </body>
 </html>
 `
@@ -263,6 +518,6 @@ module.exports = app
 
 if (require.main === module) {
   app.listen(3000, '0.0.0.0', () => {
-    console.log('Application running on port 3000')
+    console.log('Node1 Dashboard running on port 3000')
   })
 }
